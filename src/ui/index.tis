@@ -12,6 +12,7 @@ const disable_installation = handler.is_disable_installation();
 const disable_account = handler.is_disable_account();
 const disable_settings = handler.is_disable_settings();
 const is_custom_client = handler.is_custom_client();
+const direct_ip_only = handler.is_direct_ip_only();
 const disable_ab = handler.is_disable_ab();
 const hide_server_settings = handler.get_builtin_option("hide-server-settings") == "Y";
 const hide_proxy_settings = handler.get_builtin_option("hide-proxy-settings") == "Y";
@@ -102,8 +103,8 @@ function createNewConnect(id, type) {
     app.remote_id.value = formatId(id);
     if (!id) return;
     var old_id = id;
-    id = handler.handle_relay_id(id);
-    var force_relay = old_id != id; 
+    id = direct_ip_only ? id : handler.handle_relay_id(id);
+    var force_relay = !direct_ip_only && old_id != id;
     if (id == my_id) {
         msgbox("custom-error", "Error", "You cannot connect to your own computer");
         return;
@@ -505,7 +506,7 @@ class MyIdMenu: Reactor.Component {
     function render() {
         return <div #myid>
             {this.renderPop()}
-            ID{svg_menu}
+            {direct_ip_only ? translate('Direct IP') : 'ID'}{svg_menu}
         </div>;
     }
 
@@ -522,27 +523,27 @@ class MyIdMenu: Reactor.Component {
                 {!disable_settings && <li #enable-tunnel><span>{svg_checkmark}</span>{translate('Enable TCP tunneling')}</li>}
                 {!disable_settings && is_win ? <li #enable-block-input><span>{svg_checkmark}</span>{translate('Enable blocking user input')}</li> : ""}
                 {!disable_settings && (handler.get_supported_privacy_mode_impls() != '[]') && <li #enable-privacy-mode><span>{svg_checkmark}</span>{translate('Enable privacy mode')}</li>}
-                {!disable_settings && <li #enable-lan-discovery><span>{svg_checkmark}</span>{translate('Enable LAN discovery')}</li>}
+                {!disable_settings && !direct_ip_only && <li #enable-lan-discovery><span>{svg_checkmark}</span>{translate('Enable LAN discovery')}</li>}
                 <AudioInputs />
                 <Enhancements />
                 {!disable_settings && <li #allow-remote-config-modification><span>{svg_checkmark}</span>{translate('Enable remote configuration modification')}</li>}
                 {!disable_settings && <div .separator />}
-                {!disable_settings && !hide_server_settings && <li #custom-server>{translate('ID/Relay Server')}</li>}
+                {!disable_settings && !direct_ip_only && !hide_server_settings && <li #custom-server>{translate('ID/Relay Server')}</li>}
                 {!disable_settings && <li #whitelist title={translate('whitelist_tip')}>{translate('IP Whitelisting')}</li>}
-                {!disable_settings && !hide_proxy_settings && <li #socks5-server>{translate('Socks5/Http(s) Proxy')}</li>}
-                {!disable_settings && !hide_websocket_settings && <li #allow-websocket><span>{svg_checkmark}</span>{translate('Use WebSocket')}</li>}
-                {!disable_settings && !using_public_server && !outgoing_only && <li #disable-udp class={disable_udp ? "selected" : "line-through"}><span>{svg_checkmark}</span>{translate('Disable UDP')}</li>}
-                {!disable_settings && !using_public_server && <li #allow-insecure-tls-fallback><span>{svg_checkmark}</span>{translate('Allow insecure TLS fallback')}</li>}
+                {!disable_settings && !direct_ip_only && !hide_proxy_settings && <li #socks5-server>{translate('Socks5/Http(s) Proxy')}</li>}
+                {!disable_settings && !direct_ip_only && !hide_websocket_settings && <li #allow-websocket><span>{svg_checkmark}</span>{translate('Use WebSocket')}</li>}
+                {!disable_settings && !direct_ip_only && !using_public_server && !outgoing_only && <li #disable-udp class={disable_udp ? "selected" : "line-through"}><span>{svg_checkmark}</span>{translate('Disable UDP')}</li>}
+                {!disable_settings && !direct_ip_only && !using_public_server && <li #allow-insecure-tls-fallback><span>{svg_checkmark}</span>{translate('Allow insecure TLS fallback')}</li>}
                 <div .separator />
                 {(!hide_stop_service || service_stopped) && <li #stop-service class={service_stopped ? "line-through" : "selected"}><span>{svg_checkmark}</span>{translate("Enable service")}</li>}
                 {!disable_settings && is_win && handler.is_installed() ? <ShareRdp /> : ""}
                 {!disable_settings && <DirectServer />}
                 {!disable_settings && false && handler.using_public_server() && <li #allow-always-relay><span>{svg_checkmark}</span>{translate('Always connect via relay')}</li>}
-                {!disable_change_id && handler.is_ok_change_id() ? <div .separator /> : ""}
-                {!disable_account && (accountLabel ?
+                {!direct_ip_only && !disable_change_id && handler.is_ok_change_id() ? <div .separator /> : ""}
+                {!direct_ip_only && !disable_account && (accountLabel ?
                 <li #logout>{translate('Logout')} ({accountLabel})</li> :
                 <li #login>{translate('Login')}</li>)}
-                {!disable_change_id && !disable_settings && handler.is_ok_change_id() && key_confirmed && connect_status > 0 ? <li #change-id>{translate('Change ID')}</li> : ""}
+                {!direct_ip_only && !disable_change_id && !disable_settings && handler.is_ok_change_id() && key_confirmed && connect_status > 0 ? <li #change-id>{translate('Change ID')}</li> : ""}
                 <div .separator />
                 <li #allow-darktheme><span>{svg_checkmark}</span>{translate('Dark Theme')}</li>
                 <Languages />
@@ -723,7 +724,7 @@ class App: Reactor.Component
                         {outgoing_only ? <div style="position:absolute; left:-10000px; top:-10000px; width:0; height:0; overflow:hidden"><MyIdMenu /></div> : ""}
                         {!outgoing_only && <div .your-desktop>
                             <MyIdMenu />
-                            {key_confirmed ? <input type="text" readonly value={formatId(get_id())}/> : translate("Generating ...")}
+                            {key_confirmed ? <input type="text" readonly value={direct_ip_only ? get_id() : formatId(get_id())}/> : translate("Generating ...")}
                         </div>}
                         {!outgoing_only && <PasswordArea />}
                     </div>
@@ -1269,7 +1270,7 @@ function updateSetPasswordSubmitState() {
 
 class ID: Reactor.Component {
     function render() {
-        return <input type="text" #remote_id .outline-focus novalue={translate("Enter Remote ID")}
+        return <input type="text" #remote_id .outline-focus novalue={translate(direct_ip_only ? "Enter Remote IP or host:port" : "Enter Remote ID")}
         value={formatId(handler.get_remote_id())} />;
     }
 
@@ -1294,6 +1295,7 @@ class ID: Reactor.Component {
 var reg = /^\d+$/;
 function formatId(id) {
     id = id.replace(/\s/g, "");
+    if (direct_ip_only && (id.indexOf('.') >= 0 || id.indexOf(':') >= 0 || id.indexOf('[') >= 0)) return id;
     if (reg.test(id) && id.length > 3) {
         var n = id.length;
         var a = n % 3 || 3;
@@ -1352,7 +1354,7 @@ event click $(#open-settings) (_, me) {
 
 // Event handlers for outgoing_only mode (when menu items are in main UI, not in MyIdMenu)
 event click $(li#custom-server) (_, me) {
-    if (!outgoing_only) return;
+    if (!outgoing_only || direct_ip_only) return;
     open_custom_server_dialog();
 }
 
@@ -1362,12 +1364,12 @@ event click $(li#whitelist) (_, me) {
 }
 
 event click $(li#socks5-server) (_, me) {
-    if (!outgoing_only) return;
+    if (!outgoing_only || direct_ip_only) return;
     open_proxy_dialog();
 }
 
 event click $(li#login) (_, me) {
-    if (!outgoing_only) return;
+    if (!outgoing_only || direct_ip_only) return;
     login();
 }
 
@@ -1439,6 +1441,7 @@ function checkConnectStatus() {
         }
         if (tmp[2] && tmp[2] != my_id) {
             stdout.println("id updated");
+            get_id();
             app.update();
         }
         tmp = handler.get_error();

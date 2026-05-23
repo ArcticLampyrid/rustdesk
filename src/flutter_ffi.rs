@@ -63,13 +63,17 @@ fn initialize(app_dir: &str, custom_client_config: &str) {
         hbb_common::init_log(false, "");
         #[cfg(feature = "mediacodec")]
         scrap::mediacodec::check_mediacodec();
-        crate::common::test_rendezvous_server();
-        crate::common::test_nat_type();
+        #[cfg(not(feature = "direct-ip-only"))]
+        {
+            crate::common::test_rendezvous_server();
+            crate::common::test_nat_type();
+        }
     }
     #[cfg(target_os = "ios")]
     {
         use hbb_common::env_logger::*;
         init_from_env(Env::default().filter_or(DEFAULT_FILTER_ENV, "debug"));
+        #[cfg(not(feature = "direct-ip-only"))]
         crate::common::test_nat_type();
     }
     #[cfg(any(target_os = "android", target_os = "ios"))]
@@ -1122,7 +1126,21 @@ pub fn main_get_lan_peers() -> String {
 }
 
 pub fn main_get_connect_status() -> String {
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    #[cfg(all(
+        feature = "direct-ip-only",
+        not(any(target_os = "android", target_os = "ios"))
+    ))]
+    {
+        let mut status = get_connect_status();
+        if status.status_num == 0 {
+            status.status_num = 1;
+        }
+        return serde_json::to_string(&status).unwrap_or("".to_string());
+    }
+    #[cfg(all(
+        not(feature = "direct-ip-only"),
+        not(any(target_os = "android", target_os = "ios"))
+    ))]
     {
         serde_json::to_string(&get_connect_status()).unwrap_or("".to_string())
     }
@@ -1142,6 +1160,9 @@ pub fn main_check_connect_status() {
 }
 
 pub fn main_is_using_public_server() -> bool {
+    #[cfg(feature = "direct-ip-only")]
+    return false;
+    #[cfg(not(feature = "direct-ip-only"))]
     crate::using_public_server()
 }
 
@@ -1332,6 +1353,9 @@ pub fn main_clip_cursor(
 }
 
 pub fn main_get_my_id() -> String {
+    #[cfg(feature = "direct-ip-only")]
+    return "Direct IP".to_owned();
+    #[cfg(not(feature = "direct-ip-only"))]
     get_id()
 }
 

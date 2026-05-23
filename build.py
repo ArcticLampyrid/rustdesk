@@ -24,6 +24,7 @@ else:
     flutter_build_dir = 'build/linux/x64/release/bundle/'
 flutter_build_dir_2 = f'flutter/{flutter_build_dir}'
 skip_cargo = False
+flutter_extra_args = ''
 
 
 def get_deb_arch() -> str:
@@ -133,6 +134,11 @@ def make_parser():
         '--skip-cargo',
         action='store_true',
         help='Skip cargo build process, only flutter version + Linux supported currently'
+    )
+    parser.add_argument(
+        '--direct-ip-only',
+        action='store_true',
+        help='Build the direct IP only flavor'
     )
     if windows:
         parser.add_argument(
@@ -279,12 +285,15 @@ def get_features(args):
         features.append('vram')
     if args.flutter:
         features.append('flutter')
+    if args.direct_ip_only:
+        features.append('direct-ip-only')
     if args.unix_file_copy_paste:
         features.append('unix-file-copy-paste')
     if osx:
         if args.screencapturekit:
             features.append('screencapturekit')
-    print("features:", features)
+    if __name__ == "__main__":
+        print("features:", features)
     return features
 
 
@@ -320,7 +329,7 @@ def build_flutter_deb(version, features):
         system2(f'cargo build --features {features} --lib --release')
         ffi_bindgen_function_refactor()
     os.chdir('flutter')
-    system2('flutter build linux --release')
+    system2(f'flutter build linux --release {flutter_extra_args}')
     system2('mkdir -p tmpdeb/usr/bin/')
     system2('mkdir -p tmpdeb/usr/share/rustdesk')
     system2('mkdir -p tmpdeb/etc/rustdesk/')
@@ -410,7 +419,7 @@ def build_flutter_dmg(version, features):
     system2(
         "cp target/release/liblibrustdesk.dylib target/release/librustdesk.dylib")
     os.chdir('flutter')
-    system2('flutter build macos --release')
+    system2(f'flutter build macos --release {flutter_extra_args}')
     system2('cp -rf ../target/release/service ./build/macos/Build/Products/Release/RustDesk.app/Contents/MacOS/')
     '''
     system2(
@@ -425,7 +434,7 @@ def build_flutter_arch_manjaro(version, features):
         system2(f'cargo build --features {features} --lib --release')
     ffi_bindgen_function_refactor()
     os.chdir('flutter')
-    system2('flutter build linux --release')
+    system2(f'flutter build linux --release {flutter_extra_args}')
     system2(f'strip {flutter_build_dir}/lib/librustdesk.so')
     os.chdir('../res')
     system2('HBB=`pwd`/.. FLUTTER=1 makepkg -f')
@@ -438,7 +447,7 @@ def build_flutter_windows(version, features, skip_portable_pack):
             print("cargo build failed, please check rust source code.")
             exit(-1)
     os.chdir('flutter')
-    system2('flutter build windows --release')
+    system2(f'flutter build windows --release {flutter_extra_args}')
     os.chdir('..')
     shutil.copy2('target/release/deps/dylib_virtual_display.dll',
                  flutter_build_dir_2)
@@ -463,7 +472,7 @@ def build_flutter_windows(version, features, skip_portable_pack):
 
 
 def main():
-    global skip_cargo
+    global skip_cargo, flutter_extra_args
     parser = make_parser()
     args = parser.parse_args()
 
@@ -479,6 +488,8 @@ def main():
     print(args.skip_cargo)
     if args.skip_cargo:
         skip_cargo = True
+    if args.direct_ip_only:
+        flutter_extra_args = '--dart-define=DIRECT_IP_ONLY=true'
     portable = args.portable
     package = args.package
     if package:

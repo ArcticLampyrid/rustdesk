@@ -213,7 +213,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          translate("ID"),
+                          translate(kDirectIpOnly ? "Direct IP" : "ID"),
                           style: TextStyle(
                               fontSize: 14,
                               color: Theme.of(context)

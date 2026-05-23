@@ -82,6 +82,12 @@ impl RendezvousMediator {
     }
 
     pub async fn start_all() {
+        #[cfg(feature = "direct-ip-only")]
+        {
+            Self::start_direct_ip_only().await;
+            return;
+        }
+
         crate::test_nat_type();
         if config::is_outgoing_only() {
             loop {
@@ -162,6 +168,32 @@ impl RendezvousMediator {
                 // https://github.com/rustdesk/rustdesk/issues/12233
                 sleep(0.033).await;
             }
+        }
+    }
+
+    #[cfg(feature = "direct-ip-only")]
+    async fn start_direct_ip_only() {
+        if config::is_outgoing_only() {
+            loop {
+                sleep(1.).await;
+            }
+        }
+        check_zombie();
+        let server = new_server();
+        let server_cloned = server.clone();
+        tokio::spawn(async move {
+            direct_server(server_cloned).await;
+        });
+        #[cfg(target_os = "linux")]
+        if crate::is_server() {
+            crate::platform::linux_desktop_manager::start_xdesktop();
+        }
+        scrap::codec::test_av1();
+        loop {
+            if config::option2bool("stop-service", &Config::get_option("stop-service")) {
+                server.write().unwrap().close_connections();
+            }
+            sleep(1.).await;
         }
     }
 
@@ -824,6 +856,9 @@ async fn direct_server(server: ServerPtr) {
     let mut listener = None;
     let mut port = 0;
     loop {
+        #[cfg(feature = "direct-ip-only")]
+        let disabled = option2bool("stop-service", &Config::get_option("stop-service"));
+        #[cfg(not(feature = "direct-ip-only"))]
         let disabled = !option2bool(
             OPTION_DIRECT_SERVER,
             &Config::get_option(OPTION_DIRECT_SERVER),

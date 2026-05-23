@@ -429,7 +429,9 @@ class _ConnectionPageState extends State<ConnectionPage>
                               counterText: '',
                               hintText: _idInputFocused.value
                                   ? null
-                                  : translate('Enter Remote ID'),
+                                  : translate(kDirectIpOnly
+                                      ? 'Enter Remote IP or host:port'
+                                      : 'Enter Remote ID'),
                               contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 15, vertical: 13)),
                           controller: fieldTextEditingController,
@@ -515,6 +517,12 @@ class _ConnectionPageState extends State<ConnectionPage>
             Padding(
               padding: const EdgeInsets.only(top: 13.0),
               child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                if (kDirectIpOnly)
+                  Text(
+                    translate('Use IP directly, or host:port for a custom port'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                if (kDirectIpOnly) const SizedBox(width: 8),
                 SizedBox(
                   height: 28.0,
                   child: ElevatedButton(

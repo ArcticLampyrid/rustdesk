@@ -201,6 +201,9 @@ impl UI {
     }
 
     fn get_id(&self) -> String {
+        #[cfg(feature = "direct-ip-only")]
+        return "Direct IP".to_owned();
+        #[cfg(not(feature = "direct-ip-only"))]
         ipc::get_id()
     }
 
@@ -285,6 +288,9 @@ impl UI {
     }
 
     fn using_public_server(&self) -> bool {
+        #[cfg(feature = "direct-ip-only")]
+        return false;
+        #[cfg(not(feature = "direct-ip-only"))]
         crate::using_public_server()
     }
 
@@ -304,7 +310,14 @@ impl UI {
         hbb_common::config::is_disable_settings()
     }
 
+    pub fn is_direct_ip_only(&self) -> bool {
+        cfg!(feature = "direct-ip-only")
+    }
+
     pub fn is_disable_account(&self) -> bool {
+        #[cfg(feature = "direct-ip-only")]
+        return true;
+        #[cfg(not(feature = "direct-ip-only"))]
         hbb_common::config::is_disable_account()
     }
 
@@ -425,7 +438,15 @@ impl UI {
 
     fn get_connect_status(&mut self) -> Value {
         let mut v = Value::array(0);
-        let x = get_connect_status();
+        let mut x = get_connect_status();
+        #[cfg(feature = "direct-ip-only")]
+        {
+            if x.status_num == 0 {
+                x.status_num = 1;
+            }
+            x.id = "Direct IP".to_owned();
+            x.key_confirmed = true;
+        }
         v.push(x.status_num);
         v.push(x.key_confirmed);
         v.push(x.id);
@@ -491,6 +512,9 @@ impl UI {
     }
 
     fn new_remote(&mut self, id: String, remote_type: String, force_relay: bool) {
+        #[cfg(feature = "direct-ip-only")]
+        return new_remote(id, remote_type, false);
+        #[cfg(not(feature = "direct-ip-only"))]
         new_remote(id, remote_type, force_relay)
     }
 
@@ -660,6 +684,9 @@ impl UI {
     }
 
     fn handle_relay_id(&self, id: String) -> String {
+        #[cfg(feature = "direct-ip-only")]
+        return id;
+        #[cfg(not(feature = "direct-ip-only"))]
         handle_relay_id(&id).to_owned()
     }
 
@@ -729,6 +756,7 @@ impl sciter::EventHandler for UI {
         fn is_outgoing_only();
         fn is_incoming_only();
         fn is_disable_settings();
+        fn is_direct_ip_only();
         fn is_disable_account();
         fn is_disable_installation();
         fn is_disable_ab();

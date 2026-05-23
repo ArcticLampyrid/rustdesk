@@ -34,6 +34,7 @@ class IDTextInputFormatter extends TextInputFormatter {
 }
 
 String formatID(String id) {
+  if (_isDirectIpAddressInput(id)) return id;
   String id2 = id.replaceAll(' ', '');
   String suffix = '';
   if (id2.endsWith(r'\r') || id2.endsWith(r'/r')) {
@@ -56,5 +57,11 @@ String formatID(String id) {
 }
 
 String trimID(String id) {
+  if (_isDirectIpAddressInput(id)) return id.trim();
   return id.replaceAll(' ', '');
+}
+
+bool _isDirectIpAddressInput(String id) {
+  final value = id.trim();
+  return value.contains('.') || value.contains(':') || value.contains('[');
 }
